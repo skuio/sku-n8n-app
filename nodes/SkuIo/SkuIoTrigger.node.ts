@@ -95,6 +95,14 @@ export class SkuIoTrigger implements INodeType {
 						name: 'Sales Order Shipped',
 						value: 'sales_order.shipped',
 					},
+					{
+						name: 'Warehouse Transfer Received',
+						value: 'warehouse_transfer.received',
+					},
+					{
+						name: 'Warehouse Transfer Shipped',
+						value: 'warehouse_transfer.shipped',
+					},
 				],
 			},
 		],
