@@ -88,6 +88,14 @@ export class SkuIoTrigger implements INodeType {
 						value: 'purchase_order.submitted',
 					},
 					{
+						name: 'Sales Order Backorder Cleared',
+						value: 'sales_order.backorder_cleared',
+					},
+					{
+						name: 'Sales Order Backordered',
+						value: 'sales_order.backordered',
+					},
+					{
 						name: 'Sales Order Cancelled',
 						value: 'sales_order.cancelled',
 					},

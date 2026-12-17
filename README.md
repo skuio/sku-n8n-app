@@ -4,7 +4,7 @@ An [n8n](https://n8n.io) community node package for [SKU.io](https://sku.io) —
 
 The package ships two nodes:
 
-- **SKU.io Trigger** — 12 instant (webhook-based) events delivered via SKU.io's REST hooks, covering sales orders, purchase orders, inventory, warehouse transfers, products, and customers.
+- **SKU.io Trigger** — 14 instant (webhook-based) events delivered via SKU.io's REST hooks, covering sales orders, purchase orders, inventory, warehouse transfers, products, and customers.
 - **SKU.io** (action node) — create and find operations for Customers, Inventory, Products, Purchase Orders, Sales Orders, and Suppliers.
 
 Authentication is OAuth2 (authorization code). One connection is bound to exactly one SKU.io tenant.
@@ -40,6 +40,8 @@ n8n does not ship a shared first-party OAuth client for SKU.io, because every n8
 | `sales_order.created` | A sales order is created |
 | `sales_order.shipped` | A sales order is shipped |
 | `sales_order.cancelled` | A sales order is cancelled |
+| `sales_order.backordered` | An open sales order starts waiting on stock (once; carries the short items and expected dates) |
+| `sales_order.backorder_cleared` | A backordered sales order is no longer waiting on stock |
 | `purchase_order.created` | A purchase order is created |
 | `purchase_order.approved` | A purchase order is approved |
 | `purchase_order.submitted` | A purchase order is submitted to the supplier |
