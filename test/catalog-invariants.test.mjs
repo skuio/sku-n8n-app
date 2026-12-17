@@ -1,7 +1,7 @@
 /**
  * Trigger catalog + credential scope invariants.
  *
- * Reads the TypeScript SOURCES as text (no build needed): the 12 webhook
+ * Reads the TypeScript SOURCES as text (no build needed): the 14 webhook
  * event values must each appear exactly once in the trigger node, and the
  * OAuth scope string must cover the scopes the nodes depend on.
  */
@@ -42,6 +42,8 @@ const TRIGGER_EVENTS = [
 	'customer.created',
 	'warehouse_transfer.shipped',
 	'warehouse_transfer.received',
+	'sales_order.backordered',
+	'sales_order.backorder_cleared',
 ];
 
 describe('SkuIoTrigger event catalog', () => {
