@@ -7,8 +7,9 @@ import type {
 	INodeTypeDescription,
 	IWebhookFunctions,
 	IWebhookResponseData,
+	JsonObject,
 } from 'n8n-workflow';
-import { NodeConnectionTypes } from 'n8n-workflow';
+import { NodeApiError, NodeConnectionTypes } from 'n8n-workflow';
 
 import { skuIoApiRequest } from './GenericFunctions';
 
@@ -132,7 +133,13 @@ export class SkuIoTrigger implements INodeType {
 						'GET',
 						`/webhook-subscriptions/${staticData.webhookId}`,
 					);
-				} catch {
+				} catch (error) {
+					// Only a 404 means the subscription is gone. Anything else (network,
+					// 401/403, 5xx) says nothing about it, and re-creating would leave a
+					// duplicate behind, so keep the stored ID and surface the failure.
+					if (Number((error as NodeApiError).httpCode) !== 404) {
+						throw new NodeApiError(this.getNode(), error as JsonObject);
+					}
 					delete staticData.webhookId;
 					delete staticData.webhookSecret;
 					return false;

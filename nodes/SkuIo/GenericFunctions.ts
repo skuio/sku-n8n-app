@@ -25,7 +25,9 @@ const CREDENTIAL_NAME = 'skuIoOAuth2Api';
  * - Stateless pod routing: a 421 response means the tenant lives on another
  *   pod; retry the IDENTICAL request against `home_pod_host` ONCE, with the
  *   SAME token (httpRequestWithAuthentication attaches it), never pinning the
- *   host anywhere. `isPodFollow` is the one-hop no-loop guard.
+ *   host anywhere. `isPodFollow` is the one-hop no-loop guard. The host comes
+ *   from a response, so it is only followed when `safeHomePodUrl` accepts it:
+ *   the token must never leave SKU.io.
  * - The single error shaper: Laravel `{message, errors}` becomes one readable
  *   message; nothing else in the app formats API errors.
  */
@@ -81,11 +83,32 @@ export async function skuIoApiRequest(
 }
 
 /**
+ * Turn a `home_pod_host` value into a URL that may receive the access token, or
+ * undefined when it may not: https on the default port, on sku.io or one of its
+ * subdomains, whatever the configured Base URL is.
+ */
+export function safeHomePodUrl(host: string): string | undefined {
+	let url: URL;
+	try {
+		url = new URL(host.includes('://') ? host : `https://${host}`);
+	} catch {
+		return undefined;
+	}
+
+	const isSkuIoHost = url.hostname === 'sku.io' || url.hostname.endsWith('.sku.io');
+	const hasExtras = url.port !== '' || url.username !== '' || url.password !== '';
+
+	return url.protocol === 'https:' && isSkuIoHost && !hasExtras ? url.origin : undefined;
+}
+
+/**
  * Pull `home_pod_host` out of a 421 error response body, tolerating the
- * different places the HTTP client may park it.
+ * different places the HTTP client may park it. n8n's request helper wraps the
+ * HTTP error in a NodeApiError, which keeps the body in `context.data`.
  */
 export function extractHomePodHost(error: JsonObject): string | undefined {
 	const candidates: unknown[] = [
+		((error as IDataObject).context as IDataObject | undefined)?.data,
 		(error as IDataObject).response,
 		((error as IDataObject).response as IDataObject | undefined)?.body,
 		(error as IDataObject).cause,
@@ -100,7 +123,7 @@ export function extractHomePodHost(error: JsonObject): string | undefined {
 		if (candidate === null || typeof candidate !== 'object') continue;
 		const host = (candidate as IDataObject).home_pod_host;
 		if (typeof host === 'string' && host !== '') {
-			return host.startsWith('http') ? host : `https://${host}`;
+			return safeHomePodUrl(host);
 		}
 	}
 

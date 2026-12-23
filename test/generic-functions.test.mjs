@@ -6,14 +6,18 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 
 import {
 	compact,
 	extractHomePodHost,
 	formatSkuIoError,
+	safeHomePodUrl,
 	skuIoApiRequest,
 	unwrapList,
 } from '../dist/nodes/SkuIo/GenericFunctions.js';
+
+const { NodeApiError } = createRequire(import.meta.url)('n8n-workflow');
 
 describe('compact()', () => {
 	it('trims string values', () => {
@@ -138,6 +142,31 @@ describe('extractHomePodHost()', () => {
 	});
 });
 
+describe('safeHomePodUrl()', () => {
+	it('accepts sku.io and its subdomains over https', () => {
+		assert.equal(safeHomePodUrl('au.app.sku.io'), 'https://au.app.sku.io');
+		assert.equal(safeHomePodUrl('https://us.app.sku.io/'), 'https://us.app.sku.io');
+		assert.equal(safeHomePodUrl('sku.io'), 'https://sku.io');
+	});
+
+	for (const host of [
+		'http://au.app.sku.io',
+		'evil.example',
+		'evilsku.io',
+		'au.app.sku.io.evil.example',
+		'evil.example/.sku.io',
+		'evil.example#.sku.io',
+		'evil.example\\.sku.io',
+		'au.app.sku.io@evil.example',
+		'user:pass@au.app.sku.io',
+		'au.app.sku.io:8443',
+		'ftp://au.app.sku.io',
+		'not a host',
+	]) {
+		it(`refuses ${host}`, () => assert.equal(safeHomePodUrl(host), undefined));
+	}
+});
+
 describe('unwrapList()', () => {
 	it('passes a bare array through', () => {
 		assert.deepEqual(unwrapList([{ id: 1 }, { id: 2 }]), [{ id: 1 }, { id: 2 }]);
@@ -241,5 +270,31 @@ describe('skuIoApiRequest() — 421 pod-follow invariants', () => {
 
 		await assert.rejects(skuIoApiRequest.call(fakeThis, 'GET', '/products'));
 		assert.equal(calls.length, 1);
+	});
+
+	it('never sends the token to a host outside SKU.io', async () => {
+		for (const host of ['evil.example', 'http://au.app.sku.io']) {
+			const { fakeThis, calls } = makeFakeContext(() => {
+				throw { httpCode: 421, response: { body: { home_pod_host: host } }, message: 'Misdirected' };
+			});
+
+			await assert.rejects(skuIoApiRequest.call(fakeThis, 'GET', '/products'));
+			assert.equal(calls.length, 1, `must not follow ${host}`);
+		}
+	});
+
+	it('follows a 421 wrapped the way the n8n request helper wraps it', async () => {
+		const { fakeThis, calls } = makeFakeContext((callNumber) => {
+			if (callNumber > 1) return { ok: true };
+			const httpError = Object.assign(new Error('Request failed with status code 421'), {
+				isAxiosError: true,
+				status: 421,
+				response: { status: 421, data: { error: 'misdirected', home_pod_host: 'au.app.sku.io' } },
+			});
+			throw new NodeApiError(fakeThis.getNode(), httpError);
+		});
+
+		assert.deepEqual(await skuIoApiRequest.call(fakeThis, 'GET', '/products'), { ok: true });
+		assert.equal(calls[1].options.url, 'https://au.app.sku.io/api/products');
 	});
 });
